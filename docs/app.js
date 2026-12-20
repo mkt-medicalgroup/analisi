@@ -10,6 +10,8 @@ function el(tag, attr = {}, ...figli) {
 }
 const data = (d) => new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
 const num = (n) => Math.round(n).toLocaleString("it-IT");
+// Colori delle fasce delle sedi, in ordine (poi ricominciano)
+const COLORI_SITI = ["#aacf38", "#2aa7ff", "#e0359b", "#3d5afe", "#d5e3b7"];
 
 async function api(body) {
   const { data: d, error } = await sb.functions.invoke("analisi", { body });
@@ -18,29 +20,7 @@ async function api(body) {
 }
 async function esegui(f, attesa = "Carico...") {
   stato(attesa);
-  try { stato(); stato(attesa); await f(); stato(); } catch (e) { stato("Errore: " + e.message); }
-}
-
-// Sfera di particelle: quantità dalle sessioni, velocità dalla variazione
-function sfera(seme, m) {
-  const c = el("canvas", { width: 288, height: 288 }), x = c.getContext("2d");
-  const colori = ["#AACF38", "#D5E3B7", "#737A7B"];
-  const n = Math.min(140, 40 + Math.sqrt(m?.valore || 0) * 2);
-  const vel = 0.0002 + Math.min(Math.abs(m?.delta || 0), 100) * 0.000004;
-  const p = Array.from({ length: n }, (_, i) => ({
-    a: i * 2.4, r: 130 * Math.sqrt((i + 1) / n), s: 3 + ((i * 7) % 9), col: colori[(i + seme) % (i % 5 ? 2 : 3)],
-  }));
-  const fermo = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  (function disegna(t = 0) {
-    x.clearRect(0, 0, 288, 288);
-    p.forEach((q, i) => {
-      const a = q.a + t * vel * (i % 2 ? 1 : -0.6), r = q.r + Math.sin(t / 900 + i) * 8;
-      x.fillStyle = q.col;
-      x.beginPath(); x.arc(144 + Math.cos(a) * r, 144 + Math.sin(a) * r, q.s, 0, 7); x.fill();
-    });
-    if (!fermo && (!t || c.isConnected)) requestAnimationFrame(disegna);
-  })();
-  return c;
+  try { await f(); stato(); } catch (e) { stato("Errore: " + e.message); }
 }
 
 // Lettura dei CSV esportati da GA4 e Search Console
@@ -79,6 +59,37 @@ function disegno(g) {
 const tabella = (titolo, r) => el("div", { className: "box" }, el("h3", { textContent: titolo }),
   el("table", {}, ...r.map((c) => el("tr", {}, ...c.map((x) => el("td", {}, x))))));
 
+// Il testo dell'analisi viene diviso in riquadri: ogni riga tutta in maiuscolo e' un titolo.
+// Le azioni ("AZIONE 1: ...") diventano schede, con Dove / Perche' / Come evidenziati.
+const E_TITOLO = /^[A-ZÀ-Ý][A-ZÀ-Ý0-9 ,.'’()\/-]{3,}$/;
+function analisiBoxes(testo) {
+  const box = [];
+  let corpo = null, cont = null;
+  const apri = (titolo) => {
+    corpo = el("div", { className: "box" + (/^AZIONI/.test(titolo) ? " principale" : "") });
+    if (titolo) corpo.append(el("h3", { textContent: titolo }));
+    cont = corpo;
+    box.push(corpo);
+  };
+  apri("");
+  testo.replace(/\r/g, "").split("\n").forEach((riga) => {
+    const t = riga.trim();
+    if (!t) return;
+    if (E_TITOLO.test(t)) { apri(t); return; }
+    const m = t.match(/^(AZIONE \d+|Dove|Perché|Come|Priorità|Tempo)\s*:\s*(.*)$/);
+    if (m && m[1].startsWith("AZIONE")) {
+      cont = el("div", { className: "azione" });
+      corpo.append(cont);
+      cont.append(el("p", { className: "titolo", textContent: m[1] + ": " + m[2] }));
+    } else if (m) {
+      cont.append(el("p", { className: "voce" }, el("strong", { textContent: m[1] + ": " }), m[2]));
+    } else {
+      cont.append(el("p", { textContent: t }));
+    }
+  });
+  return box.filter((b) => b.childNodes.length);
+}
+
 function caricamento(sito) {
   const input = el("input", { type: "file", multiple: true, accept: ".csv" });
   const vai = el("button", { textContent: "Analizza i file", onclick: () => esegui(async () => {
@@ -86,22 +97,24 @@ function caricamento(sito) {
     if (!file.length) throw new Error("Scegli almeno un file CSV");
     dettaglio((await api({ azione: "genera", sito, file })).analisi);
   }, "Analizzo, circa un minuto...") });
-  return el("div", { className: "box" }, el("h3", { textContent: "Carica i file della settimana" }), input, vai);
+  return el("div", { className: "box" }, el("h3", { textContent: "Carica i file della settimana" }),
+    el("p", { className: "nota", textContent: "Seleziona insieme tutti i CSV di Analytics e di Search Console dello stesso periodo." }), input, vai);
 }
 function dettaglio(a, sito = a.sito) {
   vista.replaceChildren(el("h2", { textContent: a ? `${sito}, ${data(a.creato)}` : sito }), caricamento(sito),
-    ...(a ? [el("div", { className: "box testo", textContent: a.testo }), ...grafici(a.dati.file).map(disegno)] : []));
+    ...(a ? [...analisiBoxes(a.testo), ...grafici(a.dati.file).map(disegno)] : []));
   scrollTo(0, 0);
 }
 const home = () => esegui(async () => {
   const { siti } = await api({ azione: "riepilogo", siti: SITI });
   $("#login").hidden = true; $("nav").hidden = false;
-  vista.replaceChildren(el("div", { className: "griglia" }, ...siti.map((s, i) => {
-    const g = s.analisi && grafici(s.analisi.dati.file)[0];
-    const tot = g ? g.punti.reduce((t, p) => t + p[1], 0) : 0;
-    return el("button", { className: "box", onclick: () => dettaglio(s.analisi, s.nome) },
-      sfera(i, { valore: tot }), el("h2", { textContent: s.nome }),
-      el("div", { textContent: s.analisi ? "Ultima analisi: " + data(s.analisi.creato) : "Carica i primi file" }));
+  vista.replaceChildren(el("div", { className: "sedi" }, ...siti.map((s, i) => {
+    const b = el("button", { className: "sede", onclick: () => dettaglio(s.analisi, s.nome) },
+      el("div", {}, el("h2", { textContent: s.nome }),
+        el("p", { textContent: s.analisi ? "Ultima analisi: " + data(s.analisi.creato) : "Nessuna analisi: carica i primi file" })),
+      el("span", { className: "apri", textContent: s.analisi ? "Apri" : "Inizia" }));
+    b.style.setProperty("--colore", COLORI_SITI[i % COLORI_SITI.length]);
+    return b;
   })));
 });
 const archivio = () => esegui(async () => {
