@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://*.supabase.co; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Data Center</title>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 600 110" role="img" aria-label="Data Center"><text x="300" y="82" text-anchor="middle">Data Center</text></svg>
+  <nav hidden><button data-v="home">Dashboard</button><button data-v="archivio">Analisi precedenti</button><button data-v="esci">Esci</button></nav>
+</header>
+<p id="stato" role="status"></p>
+<main>
+  <div id="login">
+    <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username">
+    <input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+    <button id="entra">Entra</button>
+  </div>
+  <div id="vista"></div>
+</main>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
