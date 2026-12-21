@@ -1,24 +1,33 @@
 @font-face{font-family:Sofia;src:url(fonts/SofiaSansExtraCondensed-Light.ttf);font-weight:300}
 @font-face{font-family:Sofia;src:url(fonts/SofiaSansExtraCondensed-Regular.ttf);font-weight:400}
 @font-face{font-family:Sofia;src:url(fonts/SofiaSansExtraCondensed-SemiBold.ttf);font-weight:600}
-:root{color-scheme:dark;--sfondo:#070b14;--pannello:#0e1626;--bordo:#1f2c44;--t:#e8eef5;--t2:#a9b7cb;--v:#aacf38;--chiaro:#d5e3b7;--azzurro:#2aa7ff;--focus:#7fc4ff}
+
+/* Tema scuro: pagina iniziale e accesso */
+:root{color-scheme:dark;--sfondo:#070b14;--pannello:#0e1626;--bordo:#1f2c44;--t:#e8eef5;--t2:#a9b7cb;--v:#aacf38;--titolo:#d5e3b7;--etichetta:#aacf38;--allarme:#ff8a80;--focus:#7fc4ff}
+/* Tema chiaro: quando si legge una sede o l'archivio */
+html.chiaro{color-scheme:light;--sfondo:#f6f8f3;--pannello:#ffffff;--bordo:#dde5d0;--t:#2b3234;--t2:#5a6568;--titolo:#44541a;--etichetta:#5b7a0a;--allarme:#b3261e;--focus:#0b5fff}
+
 *{box-sizing:border-box}
 html{background:var(--sfondo)}
 body{margin:0;min-height:100vh;padding:calc(env(safe-area-inset-top,0px) + 2rem) 1.25rem calc(env(safe-area-inset-bottom,0px) + 3rem);
   background:radial-gradient(60rem 28rem at 50% 6%,rgba(42,167,255,.12),transparent 70%),radial-gradient(40rem 24rem at 85% 28%,rgba(224,53,155,.07),transparent 70%),var(--sfondo);
   color:var(--t);font:400 1.25rem/1.45 Sofia,"Arial Narrow",system-ui,sans-serif}
+html.chiaro body{background:var(--sfondo)}
 [hidden]{display:none!important}
 header{max-width:60rem;margin:0 auto;text-align:center}
-h1{margin:0;padding-left:.16em;font-size:clamp(3rem,13vw,6rem);font-weight:600;line-height:1;letter-spacing:.16em;color:var(--chiaro)}
+h1{margin:0;padding-left:.16em;font-size:clamp(3rem,13vw,6rem);font-weight:600;line-height:1;letter-spacing:.16em;color:var(--titolo)}
+html.chiaro h1{font-size:clamp(2rem,7vw,3.25rem);margin-top:.25rem}
 .rete{display:block;width:100%;height:clamp(180px,32vw,300px);margin:.25rem 0 .5rem;
   -webkit-mask-image:radial-gradient(ellipse at center,#000 55%,transparent 76%);mask-image:radial-gradient(ellipse at center,#000 55%,transparent 76%)}
-nav{margin-bottom:.5rem}
+html.chiaro .rete{display:none}
+nav{margin:.75rem 0 .5rem}
 main{max-width:60rem;margin:auto;padding:1rem 0}
 #stato{min-height:1.5rem;margin:.25rem 0;text-align:center;color:var(--t2)}
 #login{text-align:center}
-h2,h3{font-weight:600;margin:.2rem 0 .6rem}
+h2,h3,h4{font-weight:600;margin:.2rem 0 .6rem}
 h2{font-size:1.9rem;letter-spacing:.02em}
-h3{font-size:1.5rem;color:var(--chiaro)}
+h3{font-size:1.5rem;color:var(--titolo)}
+h4{font-size:1.2rem;color:var(--titolo);margin-top:1rem}
 button,input{font:inherit;color:var(--t);margin:.2rem;padding:.4rem 1.25rem;border-radius:2rem;border:1px solid var(--bordo);background:var(--pannello)}
 input::placeholder{color:var(--t2)}
 button{cursor:pointer}
@@ -43,12 +52,22 @@ button.sede:hover .apri{background:var(--colore);border-color:var(--colore);colo
 .box{background:var(--pannello);border:1px solid var(--bordo);border-radius:.75rem;padding:1.25rem 1.5rem;margin:0 0 1rem;overflow-x:auto}
 .box p{margin:.35rem 0}
 .box.principale{border-color:var(--v);box-shadow:0 0 1.75rem -.75rem var(--v)}
-.azione{margin:.9rem 0;padding:.5rem 0 .5rem 1rem;border-left:3px solid var(--v);background:rgba(170,207,56,.06)}
-.azione .titolo{font-size:1.4rem;font-weight:600;color:var(--chiaro)}
-.voce strong{color:var(--v);font-weight:600}
+.azione{margin:.9rem 0;padding:.5rem 0 .5rem 1rem;border-left:3px solid var(--v);background:rgba(170,207,56,.08)}
+.azione .titolo{font-size:1.4rem;font-weight:600;color:var(--titolo)}
+.voce strong{color:var(--etichetta);font-weight:600}
 .graf{width:100%;height:auto}
 .barra{height:.6rem;background:var(--v);border-radius:1rem}
 table{width:100%;border-collapse:collapse}
 td{border-top:1px solid var(--bordo);padding:.25rem;word-break:break-word}
+
+/* Esempio pratico di ogni azione */
+.mostra-box{margin-top:.5rem}
+button.mostra{margin:.25rem 0;font-weight:600;border-color:var(--v)}
+.esempio{margin-top:.75rem;padding:.5rem 1rem 1rem;border:1px dashed var(--bordo);border-radius:.5rem;background:var(--sfondo)}
+.esempio .sezione + .sezione{margin-top:.5rem}
+button.copia{margin:0 0 0 .5rem;padding:0 .75rem;font-size:1rem;color:var(--t2)}
+.conta{margin-left:.35rem;color:var(--t2);font-size:1.05rem}
+.conta.troppo{color:var(--allarme);font-weight:600}
+pre.codice{white-space:pre-wrap;word-break:break-word;margin:.5rem 0;padding:.75rem;border:1px solid var(--bordo);border-radius:.5rem;background:var(--pannello);color:var(--t);font:.9rem/1.4 ui-monospace,Menlo,Consolas,monospace}
 
 @media (max-width:30rem){button.sede{grid-template-columns:.375rem 1fr}.apri{display:none}}

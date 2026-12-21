@@ -102,6 +102,7 @@
   }
 
   function disegna(t) {
+    if (!W || !H) return;   // tela nascosta (tema chiaro): non si disegna
     ctx.clearRect(0, 0, W, H);
     var respiro = 1 + 0.02 * Math.sin(t * 0.5);
     var cx = W / 2, cy = H / 2;

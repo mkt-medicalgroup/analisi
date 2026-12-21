@@ -12,6 +12,8 @@ const data = (d) => new Date(d).toLocaleDateString("it-IT", { day: "numeric", mo
 const num = (n) => Math.round(n).toLocaleString("it-IT");
 // Colori delle fasce delle sedi, in ordine (poi ricominciano)
 const COLORI_SITI = ["#aacf38", "#2aa7ff", "#e0359b", "#3d5afe", "#d5e3b7"];
+// Tema: scuro nella pagina iniziale, chiaro quando si legge una sede o l'archivio
+const tema = (chiaro) => document.documentElement.classList.toggle("chiaro", chiaro);
 
 async function api(body) {
   const { data: d, error } = await sb.functions.invoke("analisi", { body });
@@ -60,11 +62,12 @@ const tabella = (titolo, r) => el("div", { className: "box" }, el("h3", { textCo
   el("table", {}, ...r.map((c) => el("tr", {}, ...c.map((x) => el("td", {}, x))))));
 
 // Il testo dell'analisi viene diviso in riquadri: ogni riga tutta in maiuscolo e' un titolo.
-// Le azioni ("AZIONE 1: ...") diventano schede, con Dove / Perche' / Come evidenziati.
+// Le azioni ("AZIONE 1: ...") diventano schede, con Dove / Perche' / Come evidenziati
+// e un pulsante che chiede a Gemini un esempio pratico per realizzarle.
 const E_TITOLO = /^[A-ZÀ-Ý][A-ZÀ-Ý0-9 ,.'’()\/-]{3,}$/;
-function analisiBoxes(testo) {
-  const box = [];
-  let corpo = null, cont = null;
+function analisiBoxes(testo, idReport) {
+  const box = [], schede = [];
+  let corpo = null, cont = null, n = 0;
   const apri = (titolo) => {
     corpo = el("div", { className: "box" + (/^AZIONI/.test(titolo) ? " principale" : "") });
     if (titolo) corpo.append(el("h3", { textContent: titolo }));
@@ -78,16 +81,87 @@ function analisiBoxes(testo) {
     if (E_TITOLO.test(t)) { apri(t); return; }
     const m = t.match(/^(AZIONE \d+|Dove|Perché|Come|Priorità|Tempo)\s*:\s*(.*)$/);
     if (m && m[1].startsWith("AZIONE")) {
+      n++;
       cont = el("div", { className: "azione" });
+      schede.push({ scheda: cont, numero: n, righe: [t] });
       corpo.append(cont);
       cont.append(el("p", { className: "titolo", textContent: m[1] + ": " + m[2] }));
-    } else if (m) {
-      cont.append(el("p", { className: "voce" }, el("strong", { textContent: m[1] + ": " }), m[2]));
     } else {
-      cont.append(el("p", { textContent: t }));
+      if (schede.length && schede[schede.length - 1].scheda === cont) schede[schede.length - 1].righe.push(t);
+      cont.append(m ? el("p", { className: "voce" }, el("strong", { textContent: m[1] + ": " }), m[2]) : el("p", { textContent: t }));
     }
   });
+  if (idReport) schede.forEach((s) => s.scheda.append(pulsanteEsempio(idReport, s.numero, s.righe)));
   return box.filter((b) => b.childNodes.length);
+}
+
+function pulsanteEsempio(id, numero, righe) {
+  const uscita = el("div", { className: "esempio", hidden: true });
+  let pronto = false;
+  const b = el("button", { className: "mostra", type: "button", textContent: "Mostra esempio" });
+  b.onclick = () => {
+    if (pronto) {
+      uscita.hidden = !uscita.hidden;
+      b.textContent = uscita.hidden ? "Mostra esempio" : "Nascondi esempio";
+      return;
+    }
+    esegui(async () => {
+      const { esempio } = await api({ azione: "esempio", id, numero, testoAzione: righe.join("\n") });
+      uscita.replaceChildren(...esempioBoxes(esempio));
+      uscita.hidden = false; pronto = true;
+      b.textContent = "Nascondi esempio";
+    }, "Preparo l'esempio, circa un minuto...");
+  };
+  return el("div", { className: "mostra-box" }, b, uscita);
+}
+
+// L'esempio: sezioni con titolo in maiuscolo; le righe "Etichetta: testo" hanno il pulsante Copia,
+// titolo SEO e meta description mostrano anche quanti caratteri sono; il codice sta in un riquadro a parte.
+const E_VOCE = /^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9' ()\/-]{1,40}):\s+(.+)$/;
+const LIMITI = { "titolo seo": 60, "meta description": 155 };
+const SENZA_COPIA = /^(DOVE MODIFICARLO|COME VERIFICARE|COM.È ORA)/;
+function copiaBottone(fonte) {
+  const b = el("button", { className: "copia", type: "button", textContent: "Copia" });
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(fonte()); b.textContent = "Copiato"; } catch (e) { b.textContent = "Non riuscito"; }
+    setTimeout(() => (b.textContent = "Copia"), 1500);
+  };
+  return b;
+}
+function esempioBoxes(testo) {
+  const out = [];
+  let sez = null, titolo = "", codice = null;
+  const apri = (t) => {
+    titolo = t; codice = null;
+    sez = el("div", { className: "sezione" });
+    if (t) sez.append(el("h4", { textContent: t }));
+    out.push(sez);
+  };
+  apri("");
+  testo.replace(/\r/g, "").split("\n").forEach((riga) => {
+    const t = riga.trim();
+    if (!t || /^```/.test(t)) return;
+    if (E_TITOLO.test(t)) { apri(t); return; }
+    if (/^DATI STRUTTURATI/.test(titolo) && (codice || /^[{[<]/.test(t))) {
+      if (!codice) {
+        const c = codice = el("pre", { className: "codice" });
+        sez.append(c, copiaBottone(() => c.textContent));
+      }
+      codice.textContent += riga.replace(/\s+$/, "") + "\n";
+      return;
+    }
+    const m = t.match(E_VOCE);
+    if (!m) { sez.append(el("p", { textContent: t })); return; }
+    const p = el("p", { className: "voce" }, el("strong", { textContent: m[1] + ": " }), m[2]);
+    const limite = LIMITI[m[1].trim().toLowerCase()];
+    if (limite) {
+      p.append(el("span", { className: "conta" + (m[2].length > limite ? " troppo" : ""),
+        textContent: `(${m[2].length} caratteri, massimo ${limite})` }));
+    }
+    if (!SENZA_COPIA.test(titolo)) p.append(copiaBottone(() => m[2]));
+    sez.append(p);
+  });
+  return out.filter((b) => b.childNodes.length);
 }
 
 function caricamento(sito) {
@@ -101,11 +175,13 @@ function caricamento(sito) {
     el("p", { className: "nota", textContent: "Seleziona insieme tutti i CSV di Analytics e di Search Console dello stesso periodo." }), input, vai);
 }
 function dettaglio(a, sito = a.sito) {
+  tema(true);
   vista.replaceChildren(el("h2", { textContent: a ? `${sito}, ${data(a.creato)}` : sito }), caricamento(sito),
-    ...(a ? [...analisiBoxes(a.testo), ...grafici(a.dati.file).map(disegno)] : []));
+    ...(a ? [...analisiBoxes(a.testo, a.id), ...grafici(a.dati.file).map(disegno)] : []));
   scrollTo(0, 0);
 }
 const home = () => esegui(async () => {
+  tema(false);
   const { siti } = await api({ azione: "riepilogo", siti: SITI });
   $("#login").hidden = true; $("nav").hidden = false;
   vista.replaceChildren(el("div", { className: "sedi" }, ...siti.map((s, i) => {
@@ -118,6 +194,7 @@ const home = () => esegui(async () => {
   })));
 });
 const archivio = () => esegui(async () => {
+  tema(true);
   const { voci } = await api({ azione: "archivio" });
   vista.replaceChildren(tabella("Analisi precedenti", voci.map((v) => [v.sito, data(v.creato),
     el("button", { textContent: "Apri", onclick: () => esegui(async () => dettaglio((await api({ azione: "apri", id: v.id })).analisi)) })])));
